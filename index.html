@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GovWatch — Missing Persons Monitor</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; background: #f1f5f9; color: #0f172a; min-height: 100vh; }
+
+/* HEADER */
+header { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.logo { font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: -0.5px; }
+.logo span { color: #0ea5e9; }
+.subtitle { font-size: 12px; color: #64748b; margin-top: 2px; }
+.header-badges { display: flex; gap: 8px; align-items: center; }
+.badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; }
+.badge.live { background: #f0fdf4; border-color: #86efac; color: #166534; display: flex; align-items: center; gap: 6px; }
+.live-dot { width: 7px; height: 7px; background: #22c55e; border-radius: 50%; animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.75); } }
+.badge.countdown { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; font-family: monospace; font-size: 13px; letter-spacing: 0.5px; }
+.badge.platform { background: #fefce8; border-color: #fde68a; color: #78350f; }
+
+/* TAB NAV */
+.tabnav { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 0 28px; display: flex; }
+.tab { background: none; border: none; padding: 12px 20px; font-size: 13px; font-weight: 500; color: #64748b; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color 0.15s, border-color 0.15s; }
+.tab:hover { color: #0f172a; }
+.tab.active { color: #0ea5e9; border-bottom-color: #0ea5e9; }
+
+/* CONTENT */
+.content { padding: 24px 28px; max-width: 1240px; margin: 0 auto; }
+.tab-pane { display: none; animation: fadeIn 0.2s ease; }
+.tab-pane.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+/* CARDS */
+.card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+.card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.card-title { font-size: 15px; font-weight: 700; color: #0f172a; }
+.card-meta { font-size: 12px; color: #94a3b8; }
+
+/* STATS */
+.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+.stat-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 16px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+.stat-value { font-size: 30px; font-weight: 800; color: #0f172a; line-height: 1; }
+.stat-label { font-size: 12px; color: #64748b; margin-top: 5px; }
+
+/* TABLE */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 10px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; white-space: nowrap; }
+td { padding: 12px 14px; border-bottom: 1px solid #f1f5f9; color: #0f172a; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #f8fafc; }
+td strong { font-weight: 600; }
+
+/* STATUS PILLS */
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.pill-new { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.pill-active { background: #f0fdf4; color: #166534; border: 1px solid #86efac; }
+.pill-removed { background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; }
+
+/* NEW ROW */
+.new-row { animation: rowSlide 0.6s ease; }
+@keyframes rowSlide { from { opacity: 0; transform: translateY(-8px); background: #dbeafe; } to { opacity: 1; transform: translateY(0); background: #eff6ff; } }
+.new-row td { background: #eff6ff; }
+
+/* TIMELINE */
+.timeline { list-style: none; }
+.timeline-item { display: flex; align-items: flex-start; gap: 14px; padding: 15px 0; border-bottom: 1px solid #f1f5f9; }
+.timeline-item:last-child { border-bottom: none; }
+.tl-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.tl-icon.new { background: #eff6ff; }
+.tl-icon.removed { background: #fef2f2; }
+.tl-icon.active { background: #f0fdf4; }
+.tl-body { flex: 1; }
+.tl-title { font-size: 14px; font-weight: 600; color: #0f172a; }
+.tl-desc { font-size: 12px; color: #64748b; margin-top: 3px; }
+.tl-time { font-size: 11px; color: #94a3b8; margin-top: 4px; font-family: monospace; }
+
+/* SHEET GRID */
+.sync-bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 13px; font-weight: 500; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; transition: all 0.4s; }
+.sync-bar.syncing { background: #fefce8; color: #78350f; border-color: #fde68a; }
+.spinner { width: 14px; height: 14px; border: 2px solid #bbf7d0; border-top-color: #22c55e; border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
+.sync-bar.syncing .spinner { border-color: #fde68a; border-top-color: #d97706; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sheet-grid { border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; font-size: 12px; }
+.sheet-header { display: flex; background: #f8fafc; border-bottom: 2px solid #cbd5e1; }
+.sheet-row { display: flex; border-bottom: 1px solid #f1f5f9; transition: background 0.5s; }
+.sheet-row:last-child { border-bottom: none; }
+.sheet-row.hl { background: #fef9c3 !important; }
+.sheet-cell { padding: 9px 12px; border-right: 1px solid #f1f5f9; flex: 1; min-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-header .sheet-cell { font-weight: 700; font-size: 10px; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; }
+.sheet-cell.wide { min-width: 150px; }
+.sheet-cell.ts { min-width: 145px; font-family: monospace; color: #94a3b8; font-size: 11px; }
+
+/* STATUS TAB */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.info-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+.info-row:last-child { border-bottom: none; }
+.info-label { color: #64748b; }
+.info-val { font-weight: 600; color: #0f172a; }
+.run-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+.run-row:last-child { border-bottom: none; }
+.run-ts { font-family: monospace; font-size: 12px; color: #64748b; }
+.run-ok { color: #16a34a; font-size: 12px; font-weight: 700; }
+.uptime-wrap { background: #f1f5f9; border-radius: 6px; height: 10px; overflow: hidden; margin-top: 8px; }
+.uptime-fill { background: linear-gradient(90deg, #22c55e, #16a34a); height: 100%; border-radius: 6px; animation: barGrow 1.2s ease forwards; }
+@keyframes barGrow { from { width: 0; } to { width: 100%; } }
+
+/* FOOTER */
+footer { text-align: center; padding: 22px; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0; background: #ffffff; margin-top: 40px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">&#128065; Gov<span>Watch</span></div>
+    <div class="subtitle">Missing Persons Monitor &mdash; missingpersons.sd.gov</div>
+  </div>
+  <div class="header-badges">
+    <div class="badge live"><div class="live-dot"></div> Live</div>
+    <div class="badge countdown" id="countdown">Next scrape in 2:47:22</div>
+    <div class="badge platform">&#9881; Apify Managed</div>
+  </div>
+</header>
+
+<nav class="tabnav">
+  <button class="tab active" onclick="showTab('records',this)">&#128203; Records</button>
+  <button class="tab" onclick="showTab('changelog',this)">&#128336; Change Log</button>
+  <button class="tab" onclick="showTab('sheets',this)">&#128202; Sheets Sync</button>
+  <button class="tab" onclick="showTab('status',this)">&#9881; System Status</button>
+</nav>
+
+<div class="content">
+
+<!-- TAB 1: RECORDS -->
+<div id="records" class="tab-pane active">
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-value" id="totalRecords">14</div>
+      <div class="stat-label">Active Records</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" style="color:#1d4ed8">3</div>
+      <div class="stat-label">Newly Added This Week</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" style="color:#b91c1c">2</div>
+      <div class="stat-label">Removed (Located)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">12</div>
+      <div class="stat-label">Scrapes Completed</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Missing Persons Database</div>
+      <div class="card-meta" id="lastScraped">Last scraped: 8 min ago &middot; 14 records</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Age Missing</th>
+            <th>Age Current</th>
+            <th>Agency</th>
+            <th>Phone</th>
+            <th>Sex</th>
+            <th>Race</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="recordsBody">
+          <tr>
+            <td><strong>Marcus Red Cloud</strong></td><td>23</td><td>23</td>
+            <td>Bureau of Indian Affairs</td><td>605-867-5011</td><td>Male</td><td>Native American</td>
+            <td><span class="pill pill-active">&#9679; Active</span></td>
+          </tr>
+          <tr>
+            <td><strong>Emma Thompson</strong></td><td>34</td><td>36</td>
+            <td>Sioux Falls PD</td><td>605-978-6300</td><td>Female</td><td>White</td>
+            <td><span class="pill pill-active">&#9679; Active</span></td>
+          </tr>
+          <tr>
+            <td><strong>Linda Morales</strong></td><td>45</td><td>47</td>
+            <td>Rapid City PD</td><td>605-394-4131</td><td>Female</td><td>Hispanic</td>
+            <td><span class="pill pill-active">&#9679; Active</span></td>
+          </tr>
+          <tr>
+            <td><strong>Dakota Blackhorse</strong></td><td>19</td><td>19</td>
+            <td>BIA Pierre Field Office</td><td>605-224-8271</td><td>Male</td><td>Native American</td>
+            <td><span class="pill pill-active">&#9679; Active</span></td>
+          </tr>
+          <tr>
+            <td><strong>Jordan Two Feathers</strong></td><td>17</td><td>17</td>
+            <td>Oglala Sioux Tribe PD</td><td>605-867-8244</td><td>Male</td><td>Native American</td>
+            <td><span class="pill pill-new">+ Newly Added</span></td>
+          </tr>
+          <tr>
+            <td><strong>Tyler Hanson</strong></td><td>28</td><td>30</td>
+            <td>Aberdeen PD</td><td>605-626-7911</td><td>Male</td><td>White</td>
+            <td><span class="pill pill-active">&#9679; Active</span></td>
+          </tr>
+          <tr>
+            <td><strong>Aaliyah Means</strong></td><td>16</td><td>16</td>
+            <td>Pine Ridge PD</td><td>605-867-5111</td><td>Female</td><td>Native American</td>
+            <td><span class="pill pill-active">&#9679; Active</span></td>
+          </tr>
+          <tr>
+            <td><strong>Rosie Yellow Bird</strong></td><td>13</td><td>13</td>
+            <td>Cheyenne River Sioux Tribe PD</td><td>605-964-8791</td><td>Female</td><td>Native American</td>
+            <td><span class="pill pill-new">+ Newly Added</span></td>
+          </tr>
+          <tr>
+            <td><strong>Cody Reinhart</strong></td><td>15</td><td>15</td>
+            <td>Watertown PD</td><td>605-882-6210</td><td>Male</td><td>White</td>
+            <td><span class="pill pill-active">&#9679; Active</span></td>
+          </tr>
+          <tr>
+            <td><strong>James Wilkins</strong></td><td>67</td><td>69</td>
+            <td>Mitchell PD</td><td>605-995-8600</td><td>Male</td><td>White</td>
+            <td><span class="pill pill-active">&#9679; Active</span></td>
+          </tr>
+          <tr>
+            <td><strong>Devin Jacobs</strong></td><td>22</td><td>24</td>
+            <td>Huron PD</td><td>605-353-8424</td><td>Male</td><td>Black</td>
+            <td><span class="pill pill-active">&#9679; Active</span></td>
+          </tr>
+          <tr>
+            <td><strong>Brittany Cross</strong></td><td>31</td><td>33</td>
+            <td>Brookings PD</td><td>605-692-6290</td><td>Female</td><td>White</td>
+            <td><span class="pill pill-active">&#9679; Active</span></td>
+          </tr>
+          <tr>
+            <td><strong>Wanda Spotted Eagle</strong></td><td>52</td><td>54</td>
+            <td>Standing Rock Sioux Tribe PD</td><td>701-854-3456</td><td>Female</td><td>Native American</td>
+            <td><span class="pill pill-removed">&#215; Removed</span></td>
+          </tr>
+          <tr>
+            <td><strong>Nathaniel Swiftwind</strong></td><td>44</td><td>46</td>
+            <td>BIA Rosebud Agency</td><td>605-747-2262</td><td>Male</td><td>Native American</td>
+            <td><span class="pill pill-removed">&#215; Removed</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 2: CHANGE LOG -->
+<div id="changelog" class="tab-pane">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Change Log &mdash; Status Events</div>
+      <div class="card-meta">Detected automatically each scrape cycle</div>
+    </div>
+    <ul class="timeline">
+      <li class="timeline-item">
+        <div class="tl-icon new">&#10133;</div>
+        <div class="tl-body">
+          <div class="tl-title">NEWLY ADDED &mdash; Sarah LeBeau</div>
+          <div class="tl-desc">Rosebud Sioux Tribe PD &middot; Age: 16 &middot; Female &middot; Native American &middot; Ph: 605-747-2262</div>
+          <div class="tl-time">2024-04-24 14:03:12 CDT &mdash; 8 minutes ago</div>
+        </div>
+        <span class="pill pill-new">New</span>
+      </li>
+      <li class="timeline-item">
+        <div class="tl-icon new">&#10133;</div>
+        <div class="tl-body">
+          <div class="tl-title">NEWLY ADDED &mdash; Jordan Two Feathers</div>
+          <div class="tl-desc">Oglala Sioux Tribe PD &middot; Age: 17 &middot; Male &middot; Native American &middot; Ph: 605-867-8244</div>
+          <div class="tl-time">2024-04-24 11:03:08 CDT &mdash; 3 hours ago</div>
+        </div>
+        <span class="pill pill-new">New</span>
+      </li>
+      <li class="timeline-item">
+        <div class="tl-icon new">&#10133;</div>
+        <div class="tl-body">
+          <div class="tl-title">NEWLY ADDED &mdash; Rosie Yellow Bird</div>
+          <div class="tl-desc">Cheyenne River Sioux Tribe PD &middot; Age: 13 &middot; Female &middot; Native American &middot; Ph: 605-964-8791</div>
+          <div class="tl-time">2024-04-24 08:03:55 CDT &mdash; 6 hours ago</div>
+        </div>
+        <span class="pill pill-new">New</span>
+      </li>
+      <li class="timeline-item">
+        <div class="tl-icon removed">&#10005;</div>
+        <div class="tl-body">
+          <div class="tl-title">REMOVED &mdash; Wanda Spotted Eagle</div>
+          <div class="tl-desc">Standing Rock Sioux Tribe PD &mdash; record no longer appears on site (located or case updated)</div>
+          <div class="tl-time">2024-04-24 05:03:22 CDT &mdash; 9 hours ago</div>
+        </div>
+        <span class="pill pill-removed">Removed</span>
+      </li>
+      <li class="timeline-item">
+        <div class="tl-icon active">&#10003;</div>
+        <div class="tl-body">
+          <div class="tl-title">SCAN COMPLETE &mdash; No changes detected</div>
+          <div class="tl-desc">14 records verified, all statuses unchanged, Google Sheet confirmed in sync</div>
+          <div class="tl-time">2024-04-24 02:03:11 CDT &mdash; 12 hours ago</div>
+        </div>
+        <span class="pill pill-active">Stable</span>
+      </li>
+      <li class="timeline-item">
+        <div class="tl-icon removed">&#10005;</div>
+        <div class="tl-body">
+          <div class="tl-title">REMOVED &mdash; Nathaniel Swiftwind</div>
+          <div class="tl-desc">BIA Rosebud Agency &mdash; record no longer appears on site (located or case updated)</div>
+          <div class="tl-time">2024-04-23 23:03:44 CDT &mdash; 15 hours ago</div>
+        </div>
+        <span class="pill pill-removed">Removed</span>
+      </li>
+      <li class="timeline-item">
+        <div class="tl-icon active">&#10003;</div>
+        <div class="tl-body">
+          <div class="tl-title">SCAN COMPLETE &mdash; No changes detected</div>
+          <div class="tl-desc">15 records verified, all statuses unchanged</div>
+          <div class="tl-time">2024-04-23 20:03:07 CDT &mdash; 18 hours ago</div>
+        </div>
+        <span class="pill pill-active">Stable</span>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<!-- TAB 3: SHEETS SYNC -->
+<div id="sheets" class="tab-pane">
+  <div id="syncBar" class="sync-bar">
+    <div class="spinner"></div>
+    <span id="syncText">Connected to Google Sheets &mdash; all 15 records synced</span>
+    <span style="margin-left:auto;font-size:11px;font-weight:700;letter-spacing:0.5px;">LIVE</span>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">SD Missing Persons Tracker</div>
+      <div class="card-meta">Sheet 1 of 1 &middot; 17 rows &middot; Shared: journalist@sdnews.com</div>
+    </div>
+    <div class="sheet-grid">
+      <div class="sheet-header">
+        <div class="sheet-cell wide">Name</div>
+        <div class="sheet-cell">Age Missing</div>
+        <div class="sheet-cell">Age Current</div>
+        <div class="sheet-cell wide">Agency</div>
+        <div class="sheet-cell">Phone</div>
+        <div class="sheet-cell">Sex</div>
+        <div class="sheet-cell">Race</div>
+        <div class="sheet-cell">Status</div>
+        <div class="sheet-cell ts">Timestamp</div>
+      </div>
+      <div class="sheet-row" id="sRow1">
+        <div class="sheet-cell wide"><strong>Sarah LeBeau</strong></div>
+        <div class="sheet-cell">16</div><div class="sheet-cell">16</div>
+        <div class="sheet-cell wide">Rosebud Sioux Tribe PD</div>
+        <div class="sheet-cell">605-747-2262</div>
+        <div class="sheet-cell">Female</div><div class="sheet-cell">Native American</div>
+        <div class="sheet-cell" style="color:#1d4ed8;font-weight:700;">Newly Added</div>
+        <div class="sheet-cell ts">2024-04-24 14:03:12</div>
+      </div>
+      <div class="sheet-row">
+        <div class="sheet-cell wide">Marcus Red Cloud</div>
+        <div class="sheet-cell">23</div><div class="sheet-cell">23</div>
+        <div class="sheet-cell wide">Bureau of Indian Affairs</div>
+        <div class="sheet-cell">605-867-5011</div>
+        <div class="sheet-cell">Male</div><div class="sheet-cell">Native American</div>
+        <div class="sheet-cell" style="color:#166534;font-weight:700;">Active</div>
+        <div class="sheet-cell ts">2024-04-24 14:03:12</div>
+      </div>
+      <div class="sheet-row">
+        <div class="sheet-cell wide">Jordan Two Feathers</div>
+        <div class="sheet-cell">17</div><div class="sheet-cell">17</div>
+        <div class="sheet-cell wide">Oglala Sioux Tribe PD</div>
+        <div class="sheet-cell">605-867-8244</div>
+        <div class="sheet-cell">Male</div><div class="sheet-cell">Native American</div>
+        <div class="sheet-cell" style="color:#1d4ed8;font-weight:700;">Newly Added</div>
+        <div class="sheet-cell ts">2024-04-24 11:03:08</div>
+      </div>
+      <div class="sheet-row">
+        <div class="sheet-cell wide">Emma Thompson</div>
+        <div class="sheet-cell">34</div><div class="sheet-cell">36</div>
+        <div class="sheet-cell wide">Sioux Falls PD</div>
+        <div class="sheet-cell">605-978-6300</div>
+        <div class="sheet-cell">Female</div><div class="sheet-cell">White</div>
+        <div class="sheet-cell" style="color:#166534;font-weight:700;">Active</div>
+        <div class="sheet-cell ts">2024-04-24 14:03:12</div>
+      </div>
+      <div class="sheet-row">
+        <div class="sheet-cell wide">Rosie Yellow Bird</div>
+        <div class="sheet-cell">13</div><div class="sheet-cell">13</div>
+        <div class="sheet-cell wide">Cheyenne River Sioux Tribe PD</div>
+        <div class="sheet-cell">605-964-8791</div>
+        <div class="sheet-cell">Female</div><div class="sheet-cell">Native American</div>
+        <div class="sheet-cell" style="color:#1d4ed8;font-weight:700;">Newly Added</div>
+        <div class="sheet-cell ts">2024-04-24 08:03:55</div>
+      </div>
+      <div class="sheet-row">
+        <div class="sheet-cell wide">Linda Morales</div>
+        <div class="sheet-cell">45</div><div class="sheet-cell">47</div>
+        <div class="sheet-cell wide">Rapid City PD</div>
+        <div class="sheet-cell">605-394-4131</div>
+        <div class="sheet-cell">Female</div><div class="sheet-cell">Hispanic</div>
+        <div class="sheet-cell" style="color:#166534;font-weight:700;">Active</div>
+        <div class="sheet-cell ts">2024-04-24 14:03:12</div>
+      </div>
+      <div class="sheet-row">
+        <div class="sheet-cell wide">Wanda Spotted Eagle</div>
+        <div class="sheet-cell">52</div><div class="sheet-cell">54</div>
+        <div class="sheet-cell wide">Standing Rock Sioux Tribe PD</div>
+        <div class="sheet-cell">701-854-3456</div>
+        <div class="sheet-cell">Female</div><div class="sheet-cell">Native American</div>
+        <div class="sheet-cell" style="color:#b91c1c;font-weight:700;">Removed</div>
+        <div class="sheet-cell ts">2024-04-24 05:03:22</div>
+      </div>
+    </div>
+    <div style="padding:12px 0 0;font-size:12px;color:#94a3b8;">Showing 7 of 17 rows &middot; Full sheet opens in Google Sheets</div>
+  </div>
+</div>
+
+<!-- TAB 4: SYSTEM STATUS -->
+<div id="status" class="tab-pane">
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-value" style="color:#16a34a">100%</div>
+      <div class="stat-label">Uptime</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">12</div>
+      <div class="stat-label">Runs Completed</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">228</div>
+      <div class="stat-label">Runs Remaining</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">28</div>
+      <div class="stat-label">Days Remaining</div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-header"><div class="card-title">Scraper Configuration</div></div>
+      <div class="info-row"><span class="info-label">Platform</span><span class="info-val">Apify (Managed Cloud)</span></div>
+      <div class="info-row"><span class="info-label">Browser Engine</span><span class="info-val">Playwright (Chromium)</span></div>
+      <div class="info-row"><span class="info-label">Schedule</span><span class="info-val">Every 3 hours (8x/day)</span></div>
+      <div class="info-row"><span class="info-label">Target URL</span><span class="info-val">missingpersons.sd.gov</span></div>
+      <div class="info-row"><span class="info-label">JS Wait Strategy</span><span class="info-val">waitForSelector (listings)</span></div>
+      <div class="info-row"><span class="info-label">Output</span><span class="info-val">Google Sheets (live append)</span></div>
+      <div class="info-row"><span class="info-label">Status Detection</span><span class="info-val">Hash diff vs. prior scrape</span></div>
+      <div style="margin-top:16px">
+        <div style="font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600;">30-Day Uptime</div>
+        <div class="uptime-wrap"><div class="uptime-fill"></div></div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:5px;">12/240 runs complete &mdash; all successful</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">Run History</div><div class="card-meta">Last 8 runs</div></div>
+      <div class="run-row">
+        <div><div style="font-weight:600;">Run #12</div><div class="run-ts">2024-04-24 14:03 CDT</div></div>
+        <div style="text-align:right"><div>15 records</div><div class="run-ok">&#10003; Success</div></div>
+      </div>
+      <div class="run-row">
+        <div><div style="font-weight:600;">Run #11</div><div class="run-ts">2024-04-24 11:03 CDT</div></div>
+        <div style="text-align:right"><div>13 records</div><div class="run-ok">&#10003; Success</div></div>
+      </div>
+      <div class="run-row">
+        <div><div style="font-weight:600;">Run #10</div><div class="run-ts">2024-04-24 08:03 CDT</div></div>
+        <div style="text-align:right"><div>13 records</div><div class="run-ok">&#10003; Success</div></div>
+      </div>
+      <div class="run-row">
+        <div><div style="font-weight:600;">Run #9</div><div class="run-ts">2024-04-24 05:03 CDT</div></div>
+        <div style="text-align:right"><div>14 records</div><div class="run-ok">&#10003; Success</div></div>
+      </div>
+      <div class="run-row">
+        <div><div style="font-weight:600;">Run #8</div><div class="run-ts">2024-04-24 02:03 CDT</div></div>
+        <div style="text-align:right"><div>14 records</div><div class="run-ok">&#10003; Success</div></div>
+      </div>
+      <div class="run-row">
+        <div><div style="font-weight:600;">Run #7</div><div class="run-ts">2024-04-23 23:03 CDT</div></div>
+        <div style="text-align:right"><div>15 records</div><div class="run-ok">&#10003; Success</div></div>
+      </div>
+      <div class="run-row">
+        <div><div style="font-weight:600;">Run #6</div><div class="run-ts">2024-04-23 20:03 CDT</div></div>
+        <div style="text-align:right"><div>15 records</div><div class="run-ok">&#10003; Success</div></div>
+      </div>
+      <div class="run-row">
+        <div><div style="font-weight:600;">Run #5</div><div class="run-ts">2024-04-23 17:03 CDT</div></div>
+        <div style="text-align:right"><div>15 records</div><div class="run-ok">&#10003; Success</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end .content -->
+
+<footer>Built with Apify + Playwright + Google Sheets API &mdash; Portfolio Demo &mdash; AI Automation Specialist</footer>
+
+<script>
+function showTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(function(p) { p.classList.remove('active'); p.style.display='none'; });
+  document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+  var pane = document.getElementById(id);
+  pane.style.display = 'block';
+  pane.classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+document.querySelectorAll('.tab-pane').forEach(function(p) {
+  if (!p.classList.contains('active')) p.style.display = 'none';
+});
+
+// Countdown timer
+var total = 2 * 3600 + 47 * 60 + 22;
+function tick() {
+  if (total < 0) { total = 3 * 3600; }
+  var h = Math.floor(total / 3600);
+  var m = Math.floor((total % 3600) / 60);
+  var s = total % 60;
+  document.getElementById('countdown').textContent = 'Next scrape in ' + h + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  total--;
+}
+setInterval(tick, 1000);
+tick();
+
+// Animate new record sliding in on Tab 1 after 1.5s
+setTimeout(function() {
+  var tbody = document.getElementById('recordsBody');
+  var row = document.createElement('tr');
+  row.className = 'new-row';
+  row.innerHTML = '<td><strong>Sarah LeBeau</strong></td><td>16</td><td>16</td>' +
+    '<td>Rosebud Sioux Tribe PD</td><td>605-747-2262</td><td>Female</td><td>Native American</td>' +
+    '<td><span class="pill pill-new">+ Newly Added</span></td>';
+  tbody.insertBefore(row, tbody.firstChild);
+  document.getElementById('totalRecords').textContent = '15';
+  document.getElementById('lastScraped').textContent = 'Last scraped: just now · 15 records';
+}, 1500);
+
+// Sheets sync pulse every 5s
+var syncBar = document.getElementById('syncBar');
+var syncText = document.getElementById('syncText');
+setInterval(function() {
+  syncBar.classList.add('syncing');
+  syncText.textContent = 'Syncing to Google Sheets…';
+  setTimeout(function() {
+    syncBar.classList.remove('syncing');
+    syncText.textContent = 'Connected to Google Sheets — all 15 records synced';
+    var r = document.getElementById('sRow1');
+    if (r) { r.classList.add('hl'); setTimeout(function() { r.classList.remove('hl'); }, 700); }
+  }, 1200);
+}, 5000);
+</script>
+</body>
+</html>
